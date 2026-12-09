@@ -1,0 +1,27 @@
+services:
+  app:
+    build: .
+    image: exam-rescue:latest
+    container_name: exam-rescue
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: 8000
+      # 接大模型时取消注释并填 Key；不填就走本地引擎
+      # OPENAI_API_KEY: ${OPENAI_API_KEY}
+      # OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      # OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+    volumes:
+      # 用命名卷而不是 ./data 绑定：容器里是非 root 用户，
+      # 宿主机目录权限不对会直接写不进去，命名卷没有这个问题
+      - appdata:/app/data
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3).status == 200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  appdata:

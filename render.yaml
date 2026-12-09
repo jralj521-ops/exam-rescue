@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: exam-rescue
+    env: docker
+    plan: free
+    healthCheckPath: /api/health
+    disk:
+      name: exam-data
+      mountPath: /app/data
+      sizeGB: 1
+    envVars:
+      - key: PORT
+        value: 8000
+      - key: HOST
+        value: 0.0.0.0
+      # 接大模型时再加，不填就走本地引擎
+      # - key: OPENAI_API_KEY
+      #   sync: false

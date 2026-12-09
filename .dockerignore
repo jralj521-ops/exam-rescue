@@ -1,0 +1,17 @@
+# 只把运行需要的东西送进镜像
+
+data/
+docs/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+*.zip
+.env
+.env.example
+run.sh
+README.md
+DEPLOY.md
+docker-compose.yml
+Dockerfile
+.dockerignore

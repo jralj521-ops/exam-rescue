@@ -1,0 +1,32 @@
+# HTTPS 覆盖层：在有域名的 VPS 上用
+# 用法：
+#   DOMAIN=exam.example.com docker compose -f docker-compose.yml -f compose.https.yml up -d
+#
+# 做的事：Caddy 自动申请并续期 Let's Encrypt 证书，
+# 把 443 反代到应用容器，顺便把应用端口的对外暴露收掉。
+
+services:
+  app:
+    ports: []          # 清空基础文件里的 8000:8000，只让 Caddy 进来
+    expose:
+      - "8000"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: exam-rescue-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:?请设置 DOMAIN，例如 DOMAIN=exam.example.com}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+
+volumes:
+  caddy_data:
+  caddy_config:

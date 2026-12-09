@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FBF8F3">
+<title>期末急救站 · 别复习完，先救回来</title>
+<link rel="stylesheet" href="/app.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚑</text></svg>">
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ============ 首页 ============ -->
+  <section id="view-home" class="view">
+    <header class="hero-head">
+      <div class="logo">🚑</div>
+      <h1>期末急救站</h1>
+      <p class="sub">把资料贴进来，我告诉你<strong>哪些可以放弃</strong>。</p>
+    </header>
+
+    <form id="form" class="card">
+      <label class="field">
+        <span class="label">哪门课 <em>必填</em></span>
+        <input id="course" type="text" placeholder="例如：数据结构" maxlength="40" required>
+      </label>
+
+      <label class="field">
+        <span class="label">什么时候考</span>
+        <input id="exam_at" type="datetime-local">
+      </label>
+
+      <div class="field">
+        <span class="label"><span>每天能挤出 <b id="hours-out">1.5</b> 小时</span></span>
+        <input id="hours" type="range" min="0.5" max="8" step="0.5" value="1.5">
+        <div class="range-marks"><span>30 分钟</span><span>8 小时</span></div>
+      </div>
+
+      <div class="field">
+        <span class="label">现在什么水平</span>
+        <div class="segmented" id="level">
+          <button type="button" data-v="zero">零基础</button>
+          <button type="button" data-v="once" class="on">过了一遍</button>
+          <button type="button" data-v="high">冲高分</button>
+        </div>
+      </div>
+
+      <label class="field">
+        <span class="label">
+          手头的资料
+          <a href="javascript:void 0" id="demo">填入示例</a>
+        </span>
+        <textarea id="source" placeholder="把课件目录、笔记、老师划的重点、历年题目的关键词，全贴进来。&#10;&#10;不用排版，越乱越好——我要的就是原始信息。" rows="9"></textarea>
+        <div class="count"><span id="chars">0</span> 字 <em id="chars-tip"></em></div>
+      </label>
+
+      <button id="submit" class="btn primary" type="submit">
+        <span class="btn-text">生成我的救援计划</span>
+      </button>
+      <p class="fine">资料只在你的浏览器和本地服务之间传输，不上传第三方。</p>
+    </form>
+
+    <div class="stats-line" id="stats-line"></div>
+  </section>
+
+  <!-- ============ 计划页 ============ -->
+  <section id="view-plan" class="view hidden">
+    <div class="share-bar hidden" id="share-bar">
+      <span id="share-bar-text">这是别人的急救计划</span>
+      <button class="btn tiny" id="make-mine">我也要一份</button>
+    </div>
+
+    <header class="plan-head">
+      <button class="back" id="back">‹</button>
+      <h2 id="p-course">课程</h2>
+      <span class="pill" id="p-level">过了一遍</span>
+    </header>
+
+    <div class="card hero">
+      <div class="countdown">
+        <div class="cd-num" id="cd-num">--</div>
+        <div class="cd-label" id="cd-label">距离考试</div>
+      </div>
+      <div class="ring-wrap">
+        <svg class="ring" viewBox="0 0 120 120">
+          <circle cx="60" cy="60" r="52" class="ring-bg"/>
+          <circle cx="60" cy="60" r="52" class="ring-fg" id="ring"/>
+        </svg>
+        <div class="ring-center">
+          <div class="ring-num" id="survival">0<span>%</span></div>
+          <div class="ring-sub">存活概率</div>
+        </div>
+      </div>
+    </div>
+
+    <p class="verdict" id="verdict"></p>
+
+    <div class="metrics">
+      <div class="metric"><b id="m-need">0</b><span>要复习的量</span></div>
+      <div class="metric"><b id="m-have">0</b><span>你实际有的</span></div>
+      <div class="metric red"><b id="m-drop">0</b><span>直接放弃</span></div>
+    </div>
+
+    <h3 class="sec-title">每日任务 <em id="today-tag">今天</em></h3>
+    <div id="schedule" class="schedule"></div>
+
+    <h3 class="sec-title">放弃清单 <em>别点开，点了你会想学</em></h3>
+    <div id="drops" class="drops"></div>
+
+    <h3 class="sec-title">今日测验 <em>3 题，3 分钟</em></h3>
+    <div class="card quiz-card" id="quiz-card">
+      <div id="quiz-body">
+        <p class="quiz-intro">做完这 3 题，我才知道你今天是真学会了还是眼睛学会了。</p>
+        <button class="btn primary" id="quiz-start">开始今天的 3 题</button>
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn ghost" id="checkin">今日打卡</button>
+      <button class="btn ghost" id="make-card">生成战绩卡</button>
+    </div>
+
+    <div class="foot">
+      <span id="foot-stat"></span>
+    </div>
+  </section>
+
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="/app.js"></script>
+</body>
+</html>
