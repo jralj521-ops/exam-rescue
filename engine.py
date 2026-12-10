@@ -25,16 +25,26 @@ MIN_BLOCK = 25.0
 # 注意：“等”“一”“会”不在里面——“等价无穷小”“一元二次方程”“半殖民地半封建社会”
 # 这类术语就是以它们开头或结尾的，之前把它们当停用字，导致完整术语抽不出来，
 # 只剩“价无穷小”“殖民地半封建”这种碎片。
-STOP_CHARS = set("的了和与及或是在有为对以及这那你我他它个中上下不也就都还可以被把从到而使但并如果所以因为需要进行个这个那个我们他们什么怎么这样那样没很更最又再只先已经能够不能一些各种")
+STOP_CHARS = set("的了和与及或是在为以及这那你我他它个也就都还可以被把从到而使但并如果所以因为需要进行个这个那个我们他们什么怎么这样那样没很更最又再只先已经能够能一些各种")
+# 注意：停用字里不能有“对/不/上/下/有”——它们会出现在真术语的开头
+# （“对数阶”“不定积分”“上限”“下限”“有理数”“有序表”），
+# 一拦就只剩“数阶”这种碎片；“中/等/一/会”同理，早已不在里面。
 
-# 句式词：出现在一个片段里，说明它只是句子的一部分，不是术语。
-# 比如“积分的应用包括求”就是因为含“包括”；“重点掌握极限的运算法则”含“重点”“掌握”。
+# 句式胶水字：出现在长片段中间，说明它只是句子的一部分，不是术语。
+# 比如“变上限积分求导是高”里的“是”、“变上限积分求导把积”里的“把”。
+# 注意这里只列“是/把/被/了/在/为/有”——“对/先/与”这种字会出现在真术语里
+# （“对数阶”“优先搜索”“导数与微分”），不能当胶水，否则会把真术语的
+# 上级长词也拦掉，碎片反而漏网。
+GLUE_CHARS = set("是把被了在为有")
 GENERIC_SUBSTRINGS = (
     "包括", "以及", "例如", "比如", "通过", "利用", "进行", "需要", "可以",
     "应该", "主要", "并且", "或者", "如果", "因为", "所以", "但是", "然而",
     "同时", "此外", "另外", "下面", "上面", "下列", "如下", "这种", "这样",
     "那个", "这个", "掌握", "熟练", "理解", "记住", "背熟", "了解", "熟悉",
     "必须", "结合", "重点", "注意", "常考", "容易",
+    # “联系起来”是动词短语不是术语（“把 A 与 B 联系起来”），
+    # 不拦它就会混进标志性术语。
+    "联系起来",
     # “的”“之”出现在片段中间，基本就是“X 的 Y”这种句式碎片，
     # 比如“积分的应用包”“重积分的计算”；真正的术语里几乎不含它们。
     "的", "之",
@@ -80,16 +90,68 @@ def _ngram_counts(text):
     """
     counts = {}
     for seg in re.findall(r"[\u4e00-\u9fa5]{2,}", text):
+        # 先标出句式词出现的位置：与句式词重叠的片段一律不要。
+        # 只拦“含句式词的片段”不够——“联系起来”被拦掉之后，
+        # 会剩下“系起来”“联系起”这种尾巴碎片；按位置重叠拦才能连根拔掉。
+        bad = [False] * len(seg)
+        for g in GENERIC_SUBSTRINGS:
+            start = 0
+            while True:
+                i = seg.find(g, start)
+                if i < 0:
+                    break
+                for j in range(i, i + len(g)):
+                    bad[j] = True
+                start = i + 1
         n_max = min(9, len(seg))
         for n in range(2, n_max + 1):
             for i in range(len(seg) - n + 1):
                 w = seg[i:i + n]
                 if w[0] in STOP_CHARS or w[-1] in STOP_CHARS:
                     continue
-                if any(g in w for g in GENERIC_SUBSTRINGS):
+                if any(bad[i:i + n]):
                     continue
                 counts[w] = counts.get(w, 0) + 1
     return counts
+
+
+def _all_covered(text, w):
+    """w 的每一次出现是否都被一个更长的干净术语盖住。
+
+    是就说明 w 从来不是独立出现的，只是个长术语的碎片，丢掉。
+    比如“高阶”只出现在“高阶无穷小”“高阶导数”里；“极限”还会在
+    “极限是微积分的起点”这种地方独立出现，保留。
+    注意不能按“包含它的长片段出现次数加总”来算——“中序遍历和后序遍历”
+    一个 9 字片段里就含两次“序遍历”，加总会把同一次出现重复计；
+    “兼顾时间复杂度与空间复杂度”也会被左右两个 9 字窗口重复计，
+    连“时间复杂度”这种真术语都会被误杀。必须按位置逐次检查。
+    """
+    start = 0
+    while True:
+        i = text.find(w, start)
+        if i < 0:
+            return True  # 没出现过（不应该发生）
+        covered = False
+        for s in range(max(0, i - (9 - len(w))), i + 1):
+            for n in range(len(w) + 1, 10):
+                u = text[s:s + n]
+                if len(u) < n or s + n < i + len(w):
+                    continue
+                if not all("\u4e00" <= ch <= "\u9fa5" for ch in u):
+                    continue
+                if u[0] in STOP_CHARS or u[-1] in STOP_CHARS:
+                    continue
+                if any(g in u for g in GENERIC_SUBSTRINGS):
+                    continue
+                if any(ch in GLUE_CHARS for ch in u):
+                    continue
+                covered = True
+                break
+            if covered:
+                break
+        if not covered:
+            return False
+        start = i + 1
 
 
 def extract_keywords(text, top=80):
@@ -117,19 +179,13 @@ def extract_keywords(text, top=80):
             continue
         final[w] = c
 
-    # 三次清理：碎片的出现次数如果不超过某个包含它的更长术语，
-    # 说明它每次出现基本都在那个长术语里，自己不是独立术语，丢掉。
-    # 比如“价无穷小”出现 3 次、“等价无穷小”也出现 3 次 → 丢“价无穷小”；
-    # 而“极限”出现 10 次、“求极限的方法”只出现 1 次 → “极限”保留。
-    # 注意：这里只看单个最长术语，不把所有包含它的长片段加起来算——
-    # 后者会把“等价无穷小”这种真术语也误杀（它后面能接很多不同的句子）。
+    # 三次清理：碎片的每一次出现如果都被更长的干净术语盖住，
+    # 说明它从来不是独立出现的，只是个长术语的碎片，丢掉。
+    # 比如“高阶”只出现在“高阶无穷小”“高阶导数”里 → 丢；
+    # “极限”还会在“极限是微积分的起点”里独立出现 → 保留。
     for w in list(final):
-        for u, cu in counts.items():
-            if len(u) <= len(w) or w not in u:
-                continue
-            if cu >= final[w] and u[0] not in STOP_CHARS and u[-1] not in STOP_CHARS:
-                del final[w]
-                break
+        if _all_covered(text, w):
+            del final[w]
 
     scored = sorted(final.items(), key=lambda kv: -(kv[1] * (len(kv[0]) ** 0.8)))
     return dict(scored[:top])
