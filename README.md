@@ -6,7 +6,7 @@
 一个能在 7 天内上线、当天就能让同学用起来的 AI 小工具。
 零第三方依赖，`python3 server.py` 就能跑。
 
-![首页](docs/shot-home.png)
+在线试用（静态版，无需注册）：https://muse.ai/s/qi-mo-ji-jiu-zhan-nxl6uxbxyxrxtuxdz/01qVnBikPQid_vfeNhSJjLWSGj1t7DhGf8-kSWvidME
 
 ---
 
@@ -76,8 +76,6 @@ DOMAIN=exam.你的域名.com docker compose -f docker-compose.yml -f compose.htt
 > 它读不懂你们老师的偏好，只能从你贴的资料里找结构信号。
 > 但它的判断标准始终一致：同样的时间里，哪块更可能换成分数。
 
-![计划页](docs/shot-plan.png)
-
 ---
 
 ## 三个关键设计
@@ -96,8 +94,6 @@ DOMAIN=exam.你的域名.com docker compose -f docker-compose.yml -f compose.htt
 
 每份计划都有一个 `/p/xxxx` 链接。同学点开能看到你的完整计划（但不含你的资料原文），
 底部有「生成我的急救计划」。班级群里转发一次，就有几十个真实用户。
-
-![战绩卡](docs/shot-card.png)
 
 ---
 
