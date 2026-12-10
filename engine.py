@@ -21,8 +21,24 @@ BASE_EFFORT = 38.0
 # 单块时间下限，防止碎片化
 MIN_BLOCK = 25.0
 
-# 常见虚词 / 高频无意义字，用于过滤关键词
-STOP_CHARS = set("的了和与及或是在有为对以及等这那你我他它个中上下不也就都还可以会被把从到而使但并如果所以因为需要进行一个这个那个我们他们什么怎么这样那样没很更最又再只先已经能够不能一些各种")
+# 常见虚词 / 高频无意义字，用于过滤关键词。
+# 注意：“等”“一”“会”不在里面——“等价无穷小”“一元二次方程”“半殖民地半封建社会”
+# 这类术语就是以它们开头或结尾的，之前把它们当停用字，导致完整术语抽不出来，
+# 只剩“价无穷小”“殖民地半封建”这种碎片。
+STOP_CHARS = set("的了和与及或是在有为对以及这那你我他它个中上下不也就都还可以被把从到而使但并如果所以因为需要进行个这个那个我们他们什么怎么这样那样没很更最又再只先已经能够不能一些各种")
+
+# 句式词：出现在一个片段里，说明它只是句子的一部分，不是术语。
+# 比如“积分的应用包括求”就是因为含“包括”；“重点掌握极限的运算法则”含“重点”“掌握”。
+GENERIC_SUBSTRINGS = (
+    "包括", "以及", "例如", "比如", "通过", "利用", "进行", "需要", "可以",
+    "应该", "主要", "并且", "或者", "如果", "因为", "所以", "但是", "然而",
+    "同时", "此外", "另外", "下面", "上面", "下列", "如下", "这种", "这样",
+    "那个", "这个", "掌握", "熟练", "理解", "记住", "背熟", "了解", "熟悉",
+    "必须", "结合", "重点", "注意", "常考", "容易",
+    # “的”“之”出现在片段中间，基本就是“X 的 Y”这种句式碎片，
+    # 比如“积分的应用包”“重积分的计算”；真正的术语里几乎不含它们。
+    "的", "之",
+)
 
 # 考点信号词：出现在某一块里，说明这块更可能是"会考的"
 EXAM_SIGNALS = (
@@ -57,14 +73,20 @@ HEAD_RE = re.compile(
 # --------------------------------------------------------------------------
 
 def _ngram_counts(text):
-    """抽取 2~6 字中文片段，作为关键词候选。"""
+    """抽取 2~9 字中文片段，作为关键词候选。
+
+    上限是 9 字不是 6 字：“变上限积分求导”（7 字）、“半殖民地半封建社会”（9 字）
+    这类完整术语必须能被抽出来，否则只剩“变上限积分求”“殖民地半封建”这种碎片。
+    """
     counts = {}
     for seg in re.findall(r"[\u4e00-\u9fa5]{2,}", text):
-        n_max = min(6, len(seg))
+        n_max = min(9, len(seg))
         for n in range(2, n_max + 1):
             for i in range(len(seg) - n + 1):
                 w = seg[i:i + n]
                 if w[0] in STOP_CHARS or w[-1] in STOP_CHARS:
+                    continue
+                if any(g in w for g in GENERIC_SUBSTRINGS):
                     continue
                 counts[w] = counts.get(w, 0) + 1
     return counts
@@ -94,6 +116,20 @@ def extract_keywords(text, top=80):
         if contained and c <= max(kept[v] for v in contained):
             continue
         final[w] = c
+
+    # 三次清理：碎片的出现次数如果不超过某个包含它的更长术语，
+    # 说明它每次出现基本都在那个长术语里，自己不是独立术语，丢掉。
+    # 比如“价无穷小”出现 3 次、“等价无穷小”也出现 3 次 → 丢“价无穷小”；
+    # 而“极限”出现 10 次、“求极限的方法”只出现 1 次 → “极限”保留。
+    # 注意：这里只看单个最长术语，不把所有包含它的长片段加起来算——
+    # 后者会把“等价无穷小”这种真术语也误杀（它后面能接很多不同的句子）。
+    for w in list(final):
+        for u, cu in counts.items():
+            if len(u) <= len(w) or w not in u:
+                continue
+            if cu >= final[w] and u[0] not in STOP_CHARS and u[-1] not in STOP_CHARS:
+                del final[w]
+                break
 
     scored = sorted(final.items(), key=lambda kv: -(kv[1] * (len(kv[0]) ** 0.8)))
     return dict(scored[:top])
@@ -158,11 +194,24 @@ def _split_blocks(text):
 
 
 def _auto_title(body):
+    """没有标题行时，用正文第一句当标题。
+
+    跳过公式行：含 LaTeX 命令（lim、frac、sin、to 等）或几乎没有中文的行
+    不能当标题，否则任务列表里会出现一整行公式源码。
+    """
     body = body.strip()
     if not body:
         return "未命名段落"
-    first = re.split(r"[。！？\n]", body)[0].strip()
-    return (first[:22] + "…") if len(first) > 22 else (first or "未命名段落")
+    for part in re.split(r"[。！？\n]", body):
+        p = part.strip()
+        if not p:
+            continue
+        if "\\" in p and re.search(r"\\[a-zA-Z]+", p):
+            continue
+        if sum(1 for ch in p if "\u4e00" <= ch <= "\u9fa5") < 2:
+            continue
+        return (p[:22] + "…") if len(p) > 22 else p
+    return "公式与推导"
 
 
 def _full_title(title):
@@ -343,6 +392,10 @@ def build_plan(course, exam_at, hours_per_day, level, source_text, now=None):
                 "chars": c["chars"],
             })
             last["minutes"] += int(round(c["minutes"]))
+
+    # 只保留有任务的天：资料量小、天数多时，后面的天本来就是 0 分钟，
+    # 渲染出来像“没排完”。天数（days）本身不变，考试倒计时照旧。
+    schedule = [d for d in schedule if d["blocks"]]
 
     covered = sum(c["minutes"] for c in chosen)
     coverage = covered / total_need if total_need else 1.0
